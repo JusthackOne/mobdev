@@ -1,0 +1,53 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "androidAvd",
+      "type": "pickString",
+      "description": "Выберите Android-эмулятор",
+      "options": ["Medium_Phone_API_36.1", "Pixel_8"],
+      "default": "Medium_Phone_API_36.1"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "Android: запустить эмулятор",
+      "type": "process",
+      "command": "${env:LOCALAPPDATA}\\Android\\Sdk\\emulator\\emulator.exe",
+      "args": ["-avd", "${input:androidAvd}"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated"
+      },
+      "runOptions": {
+        "instanceLimit": 1
+      }
+    },
+    {
+      "label": "Android: собрать и установить",
+      "type": "shell",
+      "command": ".\\gradlew.bat installDebug",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "ANDROID_HOME": "${env:LOCALAPPDATA}\\Android\\Sdk"
+        },
+        "shell": {
+          "executable": "powershell.exe",
+          "args": ["-NoProfile", "-Command"]
+        }
+      },
+      "group": "build",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "runOptions": {
+        "instanceLimit": 1
+      }
+    }
+  ]
+}
