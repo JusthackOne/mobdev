@@ -1,0 +1,29 @@
+{
+  "actionButtons": {
+    "reloadButton": null,
+    "loadNpmCommands": false,
+    "commands": [
+      {
+        "name": "$(device-mobile) Собрать и установить",
+        "tooltip": "Собрать debug APK и установить на подключённый телефон или эмулятор",
+        "useVsCodeApi": true,
+        "command": "workbench.action.tasks.runTask",
+        "args": ["Android: собрать и установить"]
+      },
+      {
+        "name": "$(play) Запустить эмулятор",
+        "tooltip": "Выбрать и запустить виртуальное Android-устройство",
+        "useVsCodeApi": true,
+        "command": "workbench.action.tasks.runTask",
+        "args": ["Android: запустить эмулятор"]
+      },
+      {
+        "name": "$(output) Логи приложения",
+        "tooltip": "Показать Logcat запущенного Lab3. Остановить: Ctrl+C",
+        "useVsCodeApi": true,
+        "command": "workbench.action.tasks.runTask",
+        "args": ["Android: логи Lab3"]
+      }
+    ]
+  }
+}

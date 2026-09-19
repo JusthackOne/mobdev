@@ -1,0 +1,9 @@
+<resources>
+    <color name="chat_primary">#8DD5C4</color>
+    <color name="chat_on_primary">#00382E</color>
+    <color name="chat_background">#111B18</color>
+    <color name="chat_surface">#1D2B26</color>
+    <color name="chat_text">#E0EAE5</color>
+    <color name="chat_secondary">#AFBFB7</color>
+    <color name="chat_border">#354B40</color>
+</resources>

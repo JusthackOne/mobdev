@@ -1,4 +1,4 @@
-package io.github.mobdev
+package io.github.justhackone.lab3
 
 import org.junit.Test
 
