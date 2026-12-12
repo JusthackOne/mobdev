@@ -1,4 +1,4 @@
-package io.github.justhackone.advanced_calculator
+package io.github.justhackone.contacts
 
 import io.flutter.embedding.android.FlutterActivity
 
