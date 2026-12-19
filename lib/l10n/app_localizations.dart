@@ -294,6 +294,162 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Потерять ответ при отправке'**
   String get lost;
+
+  /// No description provided for @cached.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённые данные'**
+  String get cached;
+
+  /// No description provided for @notLoaded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот чат ещё не загружен'**
+  String get notLoaded;
+
+  /// No description provided for @needNetwork.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для загрузки изображения нужен интернет'**
+  String get needNetwork;
+
+  /// No description provided for @newMessages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новые сообщения'**
+  String get newMessages;
+
+  /// No description provided for @inbound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новые сообщения · {count}'**
+  String inbound(Object count);
+
+  /// No description provided for @queued.
+  ///
+  /// In ru, this message translates to:
+  /// **'В очереди'**
+  String get queued;
+
+  /// No description provided for @change.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить'**
+  String get change;
+
+  /// No description provided for @remove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из очереди'**
+  String get remove;
+
+  /// No description provided for @save.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get save;
+
+  /// No description provided for @enable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить уведомления'**
+  String get enable;
+
+  /// No description provided for @disable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключить уведомления'**
+  String get disable;
+
+  /// No description provided for @muted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без звука'**
+  String get muted;
+
+  /// No description provided for @mute.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключить уведомления канала'**
+  String get mute;
+
+  /// No description provided for @unmute.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить уведомления канала'**
+  String get unmute;
+
+  /// No description provided for @denied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешите уведомления в настройках iPhone. Счётчики продолжают работать.'**
+  String get denied;
+
+  /// No description provided for @simulate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Два сообщения в «Дизайн»'**
+  String get simulate;
+
+  /// No description provided for @another.
+  ///
+  /// In ru, this message translates to:
+  /// **'Два сообщения в «Книги»'**
+  String get another;
+
+  /// No description provided for @check.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить обновления'**
+  String get check;
+
+  /// No description provided for @incomingText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Есть новая версия макета'**
+  String get incomingText;
+
+  /// No description provided for @incomingQuestion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Посмотришь сегодня?'**
+  String get incomingQuestion;
+
+  /// No description provided for @unknownHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверьте историю. Удаление из очереди не удаляет сообщение с сервера.'**
+  String get unknownHelp;
+
+  /// No description provided for @offlineMode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сеть отключена'**
+  String get offlineMode;
+
+  /// No description provided for @notifyError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось показать уведомление'**
+  String get notifyError;
+
+  /// No description provided for @editQueued.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить сообщение'**
+  String get editQueued;
+
+  /// No description provided for @waiting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала проверьте отправку предыдущего сообщения'**
+  String get waiting;
+
+  /// No description provided for @refreshing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновление…'**
+  String get refreshing;
 }
 
 class _AppLocalizationsDelegate

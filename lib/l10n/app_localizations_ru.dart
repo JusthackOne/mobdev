@@ -111,4 +111,86 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lost => 'Потерять ответ при отправке';
+
+  @override
+  String get cached => 'Сохранённые данные';
+
+  @override
+  String get notLoaded => 'Этот чат ещё не загружен';
+
+  @override
+  String get needNetwork => 'Для загрузки изображения нужен интернет';
+
+  @override
+  String get newMessages => 'Новые сообщения';
+
+  @override
+  String inbound(Object count) {
+    return 'Новые сообщения · $count';
+  }
+
+  @override
+  String get queued => 'В очереди';
+
+  @override
+  String get change => 'Изменить';
+
+  @override
+  String get remove => 'Убрать из очереди';
+
+  @override
+  String get save => 'Сохранить';
+
+  @override
+  String get enable => 'Включить уведомления';
+
+  @override
+  String get disable => 'Отключить уведомления';
+
+  @override
+  String get muted => 'Без звука';
+
+  @override
+  String get mute => 'Отключить уведомления канала';
+
+  @override
+  String get unmute => 'Включить уведомления канала';
+
+  @override
+  String get denied =>
+      'Разрешите уведомления в настройках iPhone. Счётчики продолжают работать.';
+
+  @override
+  String get simulate => 'Два сообщения в «Дизайн»';
+
+  @override
+  String get another => 'Два сообщения в «Книги»';
+
+  @override
+  String get check => 'Проверить обновления';
+
+  @override
+  String get incomingText => 'Есть новая версия макета';
+
+  @override
+  String get incomingQuestion => 'Посмотришь сегодня?';
+
+  @override
+  String get unknownHelp =>
+      'Проверьте историю. Удаление из очереди не удаляет сообщение с сервера.';
+
+  @override
+  String get offlineMode => 'Сеть отключена';
+
+  @override
+  String get notifyError => 'Не удалось показать уведомление';
+
+  @override
+  String get editQueued => 'Изменить сообщение';
+
+  @override
+  String get waiting => 'Сначала проверьте отправку предыдущего сообщения';
+
+  @override
+  String get refreshing => 'Обновление…';
 }

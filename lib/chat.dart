@@ -17,7 +17,13 @@ class _ChatState extends State<Chat> {
     keepScrollOffset: false,
   )..addListener(remember);
   void remember() {
-    if (scroll.hasClients) r.offset = scroll.offset;
+    if (!scroll.hasClients) return;
+    r.offset = scroll.offset;
+    if (r.offset <= 1 && (r.unread > 0 || r.anchor != null)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && r.offset <= 1) m.markRead(r);
+      });
+    }
   }
 
   @override
@@ -27,7 +33,7 @@ class _ChatState extends State<Chat> {
     super.dispose();
   }
 
-  Future<void> retry() async {
+  Future<void> retry(Outgoing item) async {
     final s = context.s;
     final yes = await showDialog<bool>(
       context: context,
@@ -46,7 +52,37 @@ class _ChatState extends State<Chat> {
         ],
       ),
     );
-    if (yes == true && mounted) m.send(r, retry: true);
+    if (yes == true && mounted) m.retry(r, item);
+  }
+
+  Future<void> change(Outgoing item) async {
+    final s = context.s;
+    var value = item.text;
+    final edited = await showDialog<String>(
+      context: context,
+      useRootNavigator: false,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(s.editQueued),
+        content: TextFormField(
+          initialValue: value,
+          autofocus: true,
+          maxLines: 4,
+          onChanged: (v) => value = v,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, value),
+            child: Text(s.save),
+          ),
+        ],
+      ),
+    );
+    if (mounted && edited != null) m.change(r, item, edited);
   }
 
   void open(String link) {
@@ -94,8 +130,10 @@ class _ChatState extends State<Chat> {
     final compact =
         MediaQuery.viewInsetsOf(context).bottom > 0 &&
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final history = r.history;
-    final pending = r.pending != null;
+    final history = r.history
+        .where((msg) => r.anchor == null || msg.id <= r.anchor!)
+        .toList();
+    final pending = r.queue.reversed.toList();
     return Scaffold(
       appBar: compact
           ? null
@@ -103,6 +141,15 @@ class _ChatState extends State<Chat> {
               leading: BackButton(onPressed: () => Navigator.pop(context)),
               title: Text(r.name, overflow: TextOverflow.ellipsis),
               actions: [
+                IconButton(
+                  tooltip: r.muted ? s.unmute : s.mute,
+                  onPressed: () => m.mute(r),
+                  icon: Icon(
+                    r.muted
+                        ? Icons.notifications_off_outlined
+                        : Icons.notifications_active_outlined,
+                  ),
+                ),
                 IconButton(
                   tooltip: s.refresh,
                   onPressed: r.loading ? null : () => m.load(r),
@@ -117,7 +164,15 @@ class _ChatState extends State<Chat> {
             if (r.error != null && !compact)
               TextButton(
                 onPressed: () => m.load(r, older: r.olderFailed),
-                child: Text('${context.reason(r.error!)} · ${s.retry}'),
+                child: Text(
+                  [
+                    r.initialized ? s.cached : s.notLoaded,
+                    context.reason(r.error!),
+                    s.retry,
+                  ].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             Expanded(
               child: ListView.builder(
@@ -129,12 +184,13 @@ class _ChatState extends State<Chat> {
                   horizontal: 12,
                   vertical: 6,
                 ),
-                itemCount: history.length + (pending ? 1 : 0) + 1,
+                itemCount: history.length + pending.length + 1,
                 itemBuilder: (context, index) {
-                  if (index == 0 && pending) {
-                    return bubble(m.user, r.pending!, pending: true);
+                  if (index < pending.length) {
+                    final item = pending[index];
+                    return bubble(m.user, item.text, item: item);
                   }
-                  final i = index - (pending ? 1 : 0);
+                  final i = index - pending.length;
                   if (i == history.length) {
                     if (r.loading || r.error != null) {
                       return const SizedBox.shrink();
@@ -157,6 +213,15 @@ class _ChatState extends State<Chat> {
                 },
               ),
             ),
+            if (r.unread > 0 && !compact)
+              FilledButton.tonalIcon(
+                onPressed: () {
+                  m.markRead(r);
+                  if (scroll.hasClients) scroll.jumpTo(0);
+                },
+                icon: const Icon(Icons.arrow_downward),
+                label: Text('${s.newMessages} · ${r.unread}'),
+              ),
             Padding(
               padding: const EdgeInsets.all(8),
               child: Row(
@@ -179,7 +244,7 @@ class _ChatState extends State<Chat> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     tooltip: s.send,
-                    onPressed: pending || r.draft.trim().isEmpty
+                    onPressed: r.draft.trim().isEmpty
                         ? null
                         : () {
                             m.send(r);
@@ -201,13 +266,13 @@ class _ChatState extends State<Chat> {
     String text, {
     String? link,
     int? id,
-    bool pending = false,
+    Outgoing? item,
   }) {
     final mine = author == m.user,
         s = context.s,
         colors = Theme.of(context).colorScheme;
     return Align(
-      key: ValueKey(id),
+      key: ValueKey(item ?? id),
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: FractionallySizedBox(
         widthFactor: .86,
@@ -254,26 +319,51 @@ class _ChatState extends State<Chat> {
                   ),
                 if (mine)
                   Text(
-                    !pending
-                        ? s.sent
-                        : r.sending
-                        ? s.sending
-                        : s.failed,
+                    switch (item?.status) {
+                      null => s.sent,
+                      Delivery.queued => s.queued,
+                      Delivery.sending => s.sending,
+                      Delivery.unknown => s.failed,
+                    },
                     style: TextStyle(
-                      fontSize: 12,
-                      color: pending && !r.sending
+                      fontSize: 13,
+                      color: item?.status == Delivery.unknown
                           ? colors.error
                           : colors.primary,
                     ),
                   ),
-                if (pending && !r.sending) ...[
-                  if (r.sendError != null) Text(context.reason(r.sendError!)),
+                if (item?.status == Delivery.queued) ...[
+                  if (r.queue.first.status == Delivery.unknown) Text(s.waiting),
+                  if (r.sendError != null && item == r.queue.first)
+                    Text(context.reason(r.sendError!)),
                   Wrap(
                     children: [
-                      TextButton(onPressed: retry, child: Text(s.retry)),
                       TextButton(
-                        onPressed: () => m.recover(r),
+                        onPressed: () => change(item!),
+                        child: Text(s.change),
+                      ),
+                      TextButton(
+                        onPressed: () => m.remove(r, item!),
+                        child: Text(s.cancel),
+                      ),
+                    ],
+                  ),
+                ],
+                if (item?.status == Delivery.unknown) ...[
+                  Text(s.unknownHelp),
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: () => retry(item!),
+                        child: Text(s.retry),
+                      ),
+                      TextButton(
+                        onPressed: () => m.remove(r, item!, recover: true),
                         child: Text(s.edit),
+                      ),
+                      TextButton(
+                        onPressed: () => m.remove(r, item!),
+                        child: Text(s.remove),
                       ),
                     ],
                   ),
@@ -298,7 +388,11 @@ class Picture extends StatelessWidget {
       style: full ? TextButton.styleFrom(foregroundColor: Colors.white) : null,
       onPressed: () => m.fetch(link, full, retry: true),
       icon: const Icon(Icons.broken_image_outlined),
-      label: Text(context.s.retry),
+      label: Text(
+        full
+            ? '${context.s.needNetwork} · ${context.s.retry}'
+            : context.s.retry,
+      ),
     );
     return ListenableBuilder(
       listenable: m,

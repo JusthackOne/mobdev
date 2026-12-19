@@ -81,12 +81,21 @@ class Api {
     (r) => List<String>.from(jsonDecode(decode(r))).toSet().toList(),
     token: token,
   );
-  Future<List<Message>> page(String token, String name, int before) => request(
+  Future<List<Message>> page(
+    String token,
+    String name,
+    int before, {
+    int limit = 20,
+  }) => request(
     ['channel', name],
     (r) =>
         (jsonDecode(decode(r)) as List).map((e) => Message.parse(e)).toList(),
     token: token,
-    query: {'limit': '20', 'reverse': 'true', 'lastKnownId': '$before'},
+    query: {
+      'limit': limit.toString(),
+      'reverse': 'true',
+      'lastKnownId': '$before',
+    },
   );
   Future<int> send(String token, String user, String name, String text) =>
       request(

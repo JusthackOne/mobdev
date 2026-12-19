@@ -6,7 +6,7 @@ import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'state_test.dart' show Memory;
+import 'fakes.dart';
 
 void main() {
   testWidgets('Landscape keyboard, large text and back navigation', (t) async {
@@ -28,6 +28,7 @@ void main() {
         ),
       ),
       Memory(),
+      Store(),
     );
     await m.login('A', 'test');
     await t.pumpWidget(Channels(m));

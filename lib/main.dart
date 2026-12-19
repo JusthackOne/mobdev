@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import 'alerts.dart';
 import 'api.dart';
+import 'cache.dart';
 import 'demo.dart';
 import 'l10n/app_localizations.dart';
 import 'state.dart';
@@ -10,15 +14,22 @@ part 'chat.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final live = ChatState(Api(http.Client()), Vault('session'));
-  final demo = Demo();
-  final sandbox = ChatState(Api(demo.client), Vault('demo'));
+  final db = await LocalCache.open();
+  final live = ChatState(Api(http.Client()), Vault('session'), db);
+  final demo = Demo(db);
+  await demo.restore();
+  final sandbox = ChatState(Api(demo.client), Vault('demo'), db);
   await live.restore();
   await sandbox.restore();
   final mode = ValueNotifier(
     const bool.fromEnvironment('DEMO') ||
         (!live.authorized && sandbox.authorized),
   );
+  await const Alerts().listen((owner, name) {
+    final simulated = owner.startsWith('demo:');
+    mode.value = simulated;
+    (simulated ? sandbox : live).openFromAlert(owner, name);
+  });
   runApp(
     ValueListenableBuilder<bool>(
       valueListenable: mode,
@@ -43,11 +54,36 @@ extension Strings on BuildContext {
   };
 }
 
-class Channels extends StatelessWidget {
+class Channels extends StatefulWidget {
   final ChatState model;
   final Demo? demo;
   final VoidCallback? switchMode;
   const Channels(this.model, {this.demo, this.switchMode, super.key});
+  @override
+  State<Channels> createState() => _ChannelsState();
+}
+
+class _ChannelsState extends State<Channels> {
+  ChatState get model => widget.model;
+  late final AppLifecycleListener life;
+  late final Timer timer;
+  @override
+  void initState() {
+    super.initState();
+    life = AppLifecycleListener(
+      onStateChange: (state) =>
+          model.setActive(state == AppLifecycleState.resumed),
+    );
+    timer = Timer.periodic(const Duration(seconds: 30), (_) => model.check());
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    life.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -85,8 +121,8 @@ class Channels extends StatelessWidget {
             ),
           Expanded(
             child: model.authorized
-                ? Home(model, demo)
-                : Login(model, demo != null, switchMode),
+                ? Home(model, widget.demo, key: ValueKey(model.routeVersion))
+                : Login(model, widget.demo != null, widget.switchMode),
           ),
         ],
       ),
@@ -258,6 +294,13 @@ class Rooms extends StatelessWidget {
   final ChatState m;
   final Demo? demo;
   const Rooms(this.m, this.demo, {super.key});
+  Future<void> simulate(Demo d, String name, List<String> lines) async {
+    final r = m.room(name);
+    if (r.latest == null) await m.load(r, probe: true);
+    await d.receive(name, lines);
+    if (m.authorized) await m.load(r, probe: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s, d = demo;
@@ -270,8 +313,16 @@ class Rooms extends StatelessWidget {
             PopupMenuButton<int>(
               tooltip: s.demo,
               onSelected: (i) {
-                if (i == 0) d.online = !d.online;
+                if (i == 0) {
+                  d.online = !d.online;
+                  unawaited(d.save());
+                  m.check();
+                }
                 if (i == 1) d.lose = true;
+                if (i == 3 || i == 4) {
+                  final name = Demo.names[i == 3 ? 0 : 5];
+                  simulate(d, name, [s.incomingText, s.incomingQuestion]);
+                }
                 if (i == 2) {
                   d.expired = true;
                   m.refresh();
@@ -283,20 +334,33 @@ class Rooms extends StatelessWidget {
                   checked: d.online,
                   child: Text(s.network),
                 ),
+                PopupMenuItem(
+                  value: 3,
+                  enabled: d.online,
+                  child: Text(s.simulate),
+                ),
+                PopupMenuItem(
+                  value: 4,
+                  enabled: d.online,
+                  child: Text(s.another),
+                ),
                 PopupMenuItem(value: 1, child: Text(s.lost)),
                 PopupMenuItem(value: 2, child: Text(s.expire)),
               ],
             ),
           IconButton(
             tooltip: s.logout,
-            onPressed: m.logout,
+            onPressed: () {
+              d?.reset();
+              m.logout();
+            },
             icon: const Icon(Icons.logout),
           ),
         ],
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: m.refresh,
+          onRefresh: m.check,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(12),
@@ -311,17 +375,37 @@ class Rooms extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: s.refresh,
-                    onPressed: m.refresh,
+                    tooltip: m.enabled ? s.disable : s.enable,
+                    onPressed: m.toggleAlerts,
+                    icon: Icon(
+                      m.enabled
+                          ? Icons.notifications_active_outlined
+                          : Icons.notifications_none,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: s.check,
+                    onPressed: m.check,
                     icon: const Icon(Icons.refresh),
                   ),
                 ],
               ),
+              if (m.denied || m.notificationError)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(m.denied ? s.denied : s.notifyError),
+                ),
               if (m.loading) const LinearProgressIndicator(),
               if (m.error != null)
                 TextButton(
-                  onPressed: m.refresh,
-                  child: Text('${context.reason(m.error!)} · ${s.retry}'),
+                  onPressed: m.check,
+                  child: Text(
+                    [
+                      if (m.names.isNotEmpty) s.cached,
+                      context.reason(m.error!),
+                      s.retry,
+                    ].join(' · '),
+                  ),
                 ),
               if (!m.loading && m.error == null && m.names.isEmpty)
                 Center(child: Text(s.empty)),
@@ -335,14 +419,31 @@ class Rooms extends StatelessWidget {
                     borderRadius: BorderRadius.circular(18),
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.tag)),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                      ),
+                      horizontalTitleGap: 8,
+                      leading: CircleAvatar(
+                        radius: 17,
+                        child: Icon(
+                          (m.rooms[name]?.muted ?? false)
+                              ? Icons.notifications_off_outlined
+                              : Icons.tag,
+                          size: 19,
+                        ),
+                      ),
+                      trailing: (m.rooms[name]?.unread ?? 0) > 0
+                          ? Badge.count(count: m.rooms[name]!.unread)
+                          : null,
                       title: Text(
                         name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       selected: m.current?.name == name,
-                      subtitle: (m.rooms[name]?.draft.isNotEmpty ?? false)
+                      subtitle: (m.rooms[name]?.queue.isNotEmpty ?? false)
+                          ? Text('${s.queued} · ${m.rooms[name]!.queue.length}')
+                          : (m.rooms[name]?.draft.isNotEmpty ?? false)
                           ? Text(s.draft)
                           : null,
                       onTap: () => m.select(name),

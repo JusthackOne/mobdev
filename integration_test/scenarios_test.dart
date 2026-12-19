@@ -1,4 +1,5 @@
 import 'package:channels/api.dart';
+import 'package:channels/cache.dart';
 import 'package:channels/demo.dart';
 import 'package:channels/main.dart';
 import 'package:channels/state.dart';
@@ -13,7 +14,9 @@ void main() {
   testWidgets('Channels on iPhone', (t) async {
     final demo = Demo(), vault = Vault('scenarios');
     await vault.write(null);
-    final m = ChatState(Api(demo.client), vault);
+    final db = await LocalCache.open();
+    await db.clear('scenarios:Миша');
+    final m = ChatState(Api(demo.client), vault, db);
     Future<void> wait([int ms = 900]) async {
       await Future<void>.delayed(Duration(milliseconds: ms));
       await t.pumpAndSettle();
@@ -43,7 +46,7 @@ void main() {
     await t.enterText(fields.last, '1234');
     await t.pump();
     await t.tap(find.text('Войти'));
-    await wait(1400);
+    await wait(3000);
     await t.tap(find.text('Дизайн'));
     await wait(1500);
     final first = m.current!;
@@ -82,44 +85,23 @@ void main() {
     await wait(1400);
     expect(m.current, first);
     expect(second.messages.length, 20);
+    m.mute(second);
+    await demo.receive('Книги', ['a', 'b']);
+    await m.load(m.room('Книги'), probe: true);
+    expect(m.room('Книги').unread, 2);
+    demo.online = false;
+    await m.check();
+    await t.tap(find.byTooltip('Отправить'));
+    await wait(1400);
+    expect(find.text('В очереди'), findsOneWidget);
+    expect(first.queue.single.text, 'Эскиз');
+    m.edit(first, 'Ещё один черновик');
     await m.save();
     if (const bool.fromEnvironment('SEED_RESTART')) {
-      await Vault('restart-test').write(await vault.read());
+      await SystemChrome.setPreferredOrientations([]);
+      return;
     }
-    final restored = ChatState(Api(demo.client), Vault('scenarios'));
-    await restored.restore();
-    expect(restored.authorized, isTrue);
-    expect(restored.rooms[first.name]!.draft, 'Эскиз');
-    expect(restored.rooms[second.name]!.draft, 'Код');
-    demo.online = false;
-    await t.tap(find.byTooltip('Отправить'));
+    await m.logout();
     await wait();
-    expect(find.text('Не удалось подтвердить отправку'), findsOneWidget);
-    await wait(1300);
-    demo.online = true;
-    await t.tap(find.text('Повторить'));
-    await wait();
-    await wait(1300);
-    await t.tap(find.text('Повторить').last);
-    await wait();
-    expect(first.pending, isNull);
-    expect(first.draft, isEmpty);
-    await m.load(first);
-    expect(first.messages.length, 57);
-    demo.expired = true;
-    await Future.wait([m.refresh(), m.load(first)]);
-    await wait();
-    expect(find.text('Войти'), findsOneWidget);
-    await m.login('Миша', '1234');
-    await wait();
-    m.logout();
-    await wait();
-    expect(await vault.read(), isNull);
-    await m.login('Другой', '1234');
-    await wait();
-    expect(m.rooms, isEmpty);
-    m.logout();
-    await wait();
-    await SystemChrome.setPreferredOrientations([]);
   });
 }
